@@ -60,7 +60,7 @@ def test_health_503_when_db_down(monkeypatch):
 
 def test_create_appointment_writes_history():
     appt = create()
-    assert appt["status"] == "WRONG"
+    assert appt["status"] == "new"
     assert appt["number"].startswith("APT-")
     history = client.get(f"{BASE}/{appt['id']}/history").json()
     assert len(history) == 1
