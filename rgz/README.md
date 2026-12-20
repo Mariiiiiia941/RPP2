@@ -57,3 +57,4 @@ curl -s localhost:8000/api/v1/appointments/$ID/history
 ## Секреты и защита ветки
 
 Секрет `POSTGRES_PASSWORD`: Settings → Secrets and variables → Actions. Защита `main`: обязательные проверки `lint`, `test`, `build`, только через pull request, без обхода для администраторов.
+
