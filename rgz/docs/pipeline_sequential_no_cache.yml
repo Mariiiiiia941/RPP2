@@ -1,0 +1,91 @@
+# ВАРИАНТ «ДО» для замера: стадии последовательно, без кэша pip.
+# Скопировать в .github/workflows/pipeline.yml во ВРЕМЕННОЙ ветке; pull request из неё не сливать.
+name: pipeline
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+
+  test:
+    needs: [lint]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: appointments
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d appointments"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      POSTGRES_HOST: localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m scripts.create_schema
+      - run: pytest -q
+
+  build:
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t appointments-app:ci .
+
+  deploy:
+    needs: [lint, test, build]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Поднять окружение
+        run: docker compose up -d --build
+      - name: Smoke-тест
+        run: |
+          set -e
+          for i in $(seq 1 60); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/health)" = "200" ]; then
+              ok=1; break
+            fi
+            sleep 2
+          done
+          [ "${ok:-0}" = "1" ] || { echo "/health не вернул 200"; exit 1; }
+          BODY='{"patient_name":"Smoke Test","patient_phone":"+79130000000","specialty":"therapist","reason":"smoke","preferred_date":"'$(date -d '+3 days' +%F)'"}'
+          ID=$(curl -sf -X POST http://localhost:8000/api/v1/appointments \
+            -H 'Content-Type: application/json' -H 'X-Role: patient' -H 'X-Actor: smoke' \
+            -d "$BODY" | jq -r .id)
+          STATUS=$(curl -sf -X POST "http://localhost:8000/api/v1/appointments/$ID/actions/start_review" \
+            -H 'Content-Type: application/json' -H 'X-Role: registry' -H 'X-Actor: smoke' \
+            -d '{}' | jq -r .status)
+          [ "$STATUS" = "on_review" ] || { echo "ожидался on_review, получен $STATUS"; exit 1; }
+          echo "smoke OK: $ID -> $STATUS"
+      - name: Логи при ошибке
+        if: failure()
+        run: docker compose logs
+      - name: Остановить окружение
+        if: always()
+        run: docker compose down -v

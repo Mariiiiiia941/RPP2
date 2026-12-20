@@ -1,0 +1,34 @@
+digraph G {
+ rankdir=TB; nodesep=1.0; ranksep=0.9; fontname="DejaVu Sans";
+ node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=13];
+ edge [fontname="DejaVu Sans", fontsize=12];
+ start [shape=circle, label="", width=0.25, style=filled, fillcolor=black];
+ start -> new [label="create"];
+ new [label="new\nНовая", fillcolor="#c8e6c9"];
+ on_review [label="on_review\nНа проверке", fillcolor="#fff8e1"];
+ needs_info [label="needs_info\nТребуется уточнение", fillcolor="#fff8e1"];
+ scheduled [label="scheduled\nВремя назначено", fillcolor="#fff8e1"];
+ ready [label="ready\nГотова к приёму", fillcolor="#fff8e1"];
+ completed [label="completed\nПриём состоялся", fillcolor="#ffcdd2", peripheries=2];
+ rejected [label="rejected\nОтказано", fillcolor="#ffcdd2", peripheries=2];
+ cancelled [label="cancelled\nОтменена", fillcolor="#ffcdd2", peripheries=2];
+ expired [label="expired\nЗакрыта по сроку", fillcolor="#ffcdd2", peripheries=2];
+ no_show [label="no_show\nНеявка", fillcolor="#ffcdd2", peripheries=2];
+ new -> on_review [label="start_review"];
+ on_review -> needs_info [label="request_info [comment задан]"];
+ needs_info -> on_review [label="resubmit [изменено поле заявки]"];
+ on_review -> rejected [label="reject [comment задан]"];
+ on_review -> scheduled [label="schedule [врач и время заданы, время > now]"];
+ scheduled -> scheduled [label="prepare_card\n[patient_confirmed = false]"];
+ scheduled -> ready [label="prepare_card [patient_confirmed = true]"];
+ scheduled -> scheduled [label="confirm_visit\n[card_ready = false]"];
+ scheduled -> ready [label="confirm_visit [card_ready = true]"];
+ ready -> completed [label="complete_visit [conclusion задан]"];
+ ready -> no_show [label="mark_no_show"];
+ needs_info -> expired [label="expire [срок 3 дня истёк]"];
+ new -> cancelled [label="cancel", color="#888888", fontcolor="#555555"];
+ on_review -> cancelled [label="cancel", color="#888888", fontcolor="#555555"];
+ needs_info -> cancelled [label="cancel", color="#888888", fontcolor="#555555"];
+ scheduled -> cancelled [label="cancel", color="#888888", fontcolor="#555555"];
+ ready -> cancelled [label="cancel", color="#888888", fontcolor="#555555"];
+}
