@@ -102,3 +102,4 @@ def check_db() -> None:
     """Бросает исключение, если БД недоступна."""
     with get_engine().connect() as conn:
         conn.execute(text("SELECT 1"))
+        
